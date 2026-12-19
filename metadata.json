@@ -1,0 +1,6 @@
+{
+  "name": "KasDapur Group",
+  "description": "Aplikasi pencatatan keuangan, monitoring RAB, laporan visual, ekspor Excel, dan konsolidasi pusat untuk Dapur Wonojoyo 4, Dapur Papar-Wates, dan Dapur Pagu Group.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

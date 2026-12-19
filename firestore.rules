@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Core Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBranchId(b) {
+      return b in ['wonojoyo-4', 'papar-wates', 'pagu-group'];
+    }
+
+    function isValidDateStr(s) {
+      return s is string && s.size() == 10 && s.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMonthKey(s) {
+      return s is string && s.size() == 7 && s.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidBranch(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'location', 'managerName', 'phone', 'monthlyTarget', 'createdAt', 'updatedAt'])
+        && isValidBranchId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 20
+        && isOptString(data, 'location', 200)
+        && isOptString(data, 'managerName', 100)
+        && isOptString(data, 'phone', 40)
+        && (!('monthlyTarget' in data) || (data.monthlyTarget is number && data.monthlyTarget >= 0 && data.monthlyTarget <= 100000000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'branchId', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'branchId', 'isActive', 'inviteId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 180
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isOptString(data, 'photoURL', 500)
+        && isOptString(data, 'inviteId', 128)
+        && data.role in ['admin_pusat', 'branch_admin', 'branch_staff', 'pending']
+        && data.branchId in ['all', 'wonojoyo-4', 'papar-wates', 'pagu-group', 'none']
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRabItemsList(items) {
+      return items is list
+        && items.size() <= 30
+        && (
+          items.size() == 0 || (
+            items[0] is map
+            && items[0].keys().hasAll(['name', 'unit', 'qty', 'unitPrice', 'subtotal'])
+            && items[0].keys().hasOnly(['name', 'unit', 'qty', 'unitPrice', 'subtotal'])
+            && items[0].name is string && items[0].name.size() <= 120
+            && items[0].unit is string && items[0].unit.size() <= 40
+            && items[0].qty is number && items[0].qty >= 0
+            && items[0].unitPrice is number && items[0].unitPrice >= 0
+            && items[0].subtotal is number && items[0].subtotal >= 0
+          )
+        );
+    }
+
+    function isValidRab(data) {
+      return data.keys().hasAll(['branchId', 'code', 'title', 'category', 'startDate', 'endDate', 'targetAmount', 'status', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'code', 'title', 'category', 'period', 'startDate', 'endDate', 'targetAmount', 'status', 'notes', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidBranchId(data.branchId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && isOptString(data, 'period', 40)
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.targetAmount is number && data.targetAmount >= 0 && data.targetAmount <= 1000000000000
+        && data.status in ['draft', 'aktif', 'selesai', 'ditutup']
+        && isOptString(data, 'notes', 1000)
+        && isValidRabItemsList(data.items)
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransactionItemsList(items) {
+      return items is list
+        && items.size() <= 30
+        && (
+          items.size() == 0 || (
+            items[0] is map
+            && items[0].keys().hasAll(['name', 'qty', 'unit', 'amount'])
+            && items[0].keys().hasOnly(['name', 'qty', 'unit', 'amount', 'total'])
+            && items[0].name is string && items[0].name.size() >= 1 && items[0].name.size() <= 120
+            && items[0].qty is number && items[0].qty > 0 && items[0].qty <= 1000000
+            && items[0].unit is string && items[0].unit.size() >= 1 && items[0].unit.size() <= 40
+            && items[0].amount is number && items[0].amount > 0 && items[0].amount <= 1000000000000
+            && (!('total' in items[0]) || (items[0].total is number && items[0].total > 0 && items[0].total <= 1000000000000))
+          )
+        );
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['branchId', 'type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'referenceNo', 'rabId', 'rabTitle', 'rabItemName', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidBranchId(data.branchId)
+        && data.type in ['income', 'expense']
+        && isValidDateStr(data.date)
+        && isValidMonthKey(data.monthKey)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000000
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 400
+        && data.paymentMethod in ['tunai', 'transfer', 'qris', 'giro']
+        && isOptString(data, 'referenceNo', 80)
+        && isOptString(data, 'rabId', 128)
+        && isOptString(data, 'rabTitle', 160)
+        && isOptString(data, 'rabItemName', 120)
+        && (!('items' in data) || isValidTransactionItemsList(data.items))
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- /branches/{branchId} ----------
+    match /branches/{branchId} {
+      allow get: if isValidId(branchId) && isValidBranchId(branchId);
+      allow list: if resource.data.id in ['wonojoyo-4', 'papar-wates', 'pagu-group'];
+      allow create: if isValidId(branchId)
+        && isValidBranch(incoming())
+        && incoming().id == branchId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(branchId)
+        && isValidBranch(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'location', 'managerName', 'phone', 'monthlyTarget', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- /users/{userId} ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if resource.data.role in ['admin_pusat', 'branch_admin', 'branch_staff', 'pending'];
+      allow create: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'role', 'branchId', 'isActive', 'inviteId', 'updatedAt']);
+      allow delete: if isValidId(userId);
+    }
+
+    // ---------- /rabs/{rabId} ----------
+    match /rabs/{rabId} {
+      allow get: if isValidId(rabId);
+      allow list: if resource.data.branchId in ['wonojoyo-4', 'papar-wates', 'pagu-group'];
+      allow create: if isValidId(rabId)
+        && isValidRab(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(rabId)
+        && isValidRab(incoming())
+        && incoming().branchId == existing().branchId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'title', 'category', 'period', 'startDate', 'endDate', 'targetAmount', 'status', 'notes', 'items', 'updatedAt']);
+      allow delete: if isValidId(rabId);
+    }
+
+    // ---------- /transactions/{txId} ----------
+    match /transactions/{txId} {
+      allow get: if isValidId(txId);
+      allow list: if resource.data.branchId in ['wonojoyo-4', 'papar-wates', 'pagu-group'];
+      allow create: if isValidId(txId)
+        && isValidTransaction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(txId)
+        && isValidTransaction(incoming())
+        && incoming().branchId == existing().branchId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'referenceNo', 'rabId', 'rabTitle', 'rabItemName', 'items', 'updatedAt']);
+      allow delete: if isValidId(txId);
+    }
+  }
+}
