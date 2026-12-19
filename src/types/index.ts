@@ -120,10 +120,12 @@ export const RAB_STATUS_LABELS: Record<RabStatus, string> = {
 export const INCOME_CATEGORIES = [
   'Petty Cash',
   'Pemindahan Dana',
+  'Dana RAB',
   'Dana Lainnya',
 ];
 
 export const EXPENSE_CATEGORIES = [
+  'Dana RAB',
   'Gas, Listrik & Air',
   'Kemasan & Peralatan Sekali Pakai',
   'Gaji & Upah Karyawan',
