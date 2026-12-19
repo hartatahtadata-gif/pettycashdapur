@@ -8,7 +8,6 @@ import {
   type UserProfile,
   type UserRole,
 } from '../types';
-import { formatRupiah } from '../lib/format';
 import { ConfirmModal } from './ConfirmModal';
 
 interface UsersViewProps {
@@ -31,7 +30,7 @@ interface UsersViewProps {
   onDeleteOperator: (targetUid: string) => Promise<void>;
   onUpdateBranchInfo: (
     branchId: BranchId,
-    data: { managerName: string; location: string; phone: string; monthlyTarget: number }
+    data: { code: string; location: string }
   ) => Promise<void>;
 }
 
@@ -55,11 +54,10 @@ export function UsersView({
   const [deletingUser, setDeletingUser] = useState<UserProfile | null>(null);
   const [editingBranchId, setEditingBranchId] = useState<BranchId | null>(null);
   const [branchDraft, setBranchDraft] = useState({
-    managerName: '',
+    code: '',
     location: '',
-    phone: '',
-    monthlyTarget: 0,
   });
+  const [branchError, setBranchError] = useState<string | null>(null);
   const [savingBranch, setSavingBranch] = useState(false);
 
   const filteredUsers = useMemo(() => {
@@ -96,19 +94,27 @@ export function UsersView({
 
   const openBranchEdit = (b: BranchInfo) => {
     setEditingBranchId(b.id);
+    setBranchError(null);
     setBranchDraft({
-      managerName: b.managerName,
+      code: b.code,
       location: b.location,
-      phone: b.phone,
-      monthlyTarget: b.monthlyTarget,
     });
   };
 
   const saveBranchEdit = async () => {
     if (!editingBranchId) return;
+    const cleanCode = branchDraft.code.trim();
+    if (cleanCode.length < 2) {
+      setBranchError('ID Dapur minimal 2 karakter.');
+      return;
+    }
+    setBranchError(null);
     setSavingBranch(true);
     try {
-      await onUpdateBranchInfo(editingBranchId, branchDraft);
+      await onUpdateBranchInfo(editingBranchId, {
+        code: cleanCode,
+        location: branchDraft.location,
+      });
       setEditingBranchId(null);
     } finally {
       setSavingBranch(false);
@@ -382,74 +388,70 @@ export function UsersView({
               <div key={b.id} className="border border-slate-200 rounded-lg p-4">
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div>
-                    <p className="text-[11px] font-mono text-slate-500">{b.code}</p>
                     <h4 className="text-sm font-bold text-slate-900">{b.name}</h4>
                   </div>
                   {!isEditing && (
                     <button
                       type="button"
                       onClick={() => openBranchEdit(b)}
-                      className="text-xs font-medium text-teal-700 hover:underline cursor-pointer"
+                      className="text-xs font-medium text-teal-700 hover:underline cursor-pointer shrink-0"
                     >
                       Ubah
                     </button>
                   )}
                 </div>
                 {isEditing ? (
-                  <div className="space-y-2.5 text-xs mt-3">
-                    <input
-                      type="text"
-                      placeholder="Penanggung jawab"
-                      value={branchDraft.managerName}
-                      onChange={(e) =>
-                        setBranchDraft((p) => ({ ...p, managerName: e.target.value }))
-                      }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Lokasi / Alamat"
-                      value={branchDraft.location}
-                      onChange={(e) =>
-                        setBranchDraft((p) => ({ ...p, location: e.target.value }))
-                      }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md"
-                    />
-                    <input
-                      type="text"
-                      placeholder="No. Telepon"
-                      value={branchDraft.phone}
-                      onChange={(e) =>
-                        setBranchDraft((p) => ({ ...p, phone: e.target.value }))
-                      }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md"
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Target Bulanan (Rp)"
-                      value={branchDraft.monthlyTarget || ''}
-                      onChange={(e) =>
-                        setBranchDraft((p) => ({
-                          ...p,
-                          monthlyTarget: Number(e.target.value) || 0,
-                        }))
-                      }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md font-mono"
-                    />
+                  <div className="space-y-3 text-xs mt-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        ID Dapur
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={20}
+                        placeholder="Contoh: DWJ-4"
+                        value={branchDraft.code}
+                        onChange={(e) => {
+                          setBranchError(null);
+                          setBranchDraft((p) => ({ ...p, code: e.target.value }));
+                        }}
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md font-mono focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Lokasi / Alamat
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={200}
+                        placeholder="Lokasi / Alamat"
+                        value={branchDraft.location}
+                        onChange={(e) =>
+                          setBranchDraft((p) => ({ ...p, location: e.target.value }))
+                        }
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                      />
+                    </div>
+                    {branchError && (
+                      <p className="text-[11px] text-rose-700">{branchError}</p>
+                    )}
                     <div className="flex gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => void saveBranchEdit()}
                         disabled={savingBranch}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-700 text-white rounded-md font-medium cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-700 text-white rounded-md font-medium cursor-pointer disabled:opacity-60"
                       >
                         <Check className="w-3.5 h-3.5" />
                         Simpan
                       </button>
                       <button
                         type="button"
-                        onClick={() => setEditingBranchId(null)}
+                        onClick={() => {
+                          setBranchError(null);
+                          setEditingBranchId(null);
+                        }}
                         className="px-3 py-1.5 border border-slate-200 rounded-md text-slate-600 cursor-pointer"
                       >
                         Batal
@@ -457,12 +459,16 @@ export function UsersView({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-1 text-xs text-slate-600 mt-2">
-                    <p>PJ: {b.managerName || '-'}</p>
-                    <p>Lokasi: {b.location || '-'}</p>
-                    <p>Telp: {b.phone || '-'}</p>
-                    <p className="font-mono tabular-nums text-slate-800 pt-1">
-                      Target: {formatRupiah(b.monthlyTarget)}
+                  <div className="space-y-1.5 text-xs text-slate-600 mt-2">
+                    <p>
+                      ID Dapur:{' '}
+                      <span className="font-mono font-medium text-slate-900">
+                        {b.code || '-'}
+                      </span>
+                    </p>
+                    <p>
+                      Lokasi / Alamat:{' '}
+                      <span className="text-slate-800">{b.location || '-'}</span>
                     </p>
                   </div>
                 )}

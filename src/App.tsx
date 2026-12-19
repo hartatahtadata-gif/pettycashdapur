@@ -25,7 +25,6 @@ import { formatMonthLabel } from './lib/format';
 import { parseFriendlyError } from './lib/firebase';
 import {
   BRANCH_MAP,
-  DEFAULT_BRANCHES,
   DEFAULT_OPERATOR_PROFILE,
   ROLE_LABELS,
   type ActiveTab,
@@ -328,7 +327,7 @@ function DashboardShell() {
               Konsolidasi Pusat (3 Dapur)
             </button>
             <div className="mt-1 space-y-0.5">
-              {DEFAULT_BRANCHES.map((b) => (
+              {finance.branches.map((b) => (
                 <button
                   key={b.id}
                   type="button"

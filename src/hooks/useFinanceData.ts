@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   query,
@@ -497,28 +498,36 @@ export function useFinanceData(selectedOperatorUid: string) {
   }, []);
 
   const updateBranchInfo = useCallback(
-    async (
-      branchId: BranchId,
-      data: { managerName: string; location: string; phone: string; monthlyTarget: number }
-    ) => {
+    async (branchId: BranchId, data: { code: string; location: string }) => {
       const def = DEFAULT_BRANCHES.find((b) => b.id === branchId);
       if (!def) return;
+      const cleanCode = data.code.trim().slice(0, 20);
+      if (cleanCode.length < 2) {
+        throw new Error('ID Dapur minimal 2 karakter.');
+      }
+      const cleanLocation = data.location.trim().slice(0, 200);
+      const ref = doc(db, 'branches', branchId);
       try {
-        await setDoc(
-          doc(db, 'branches', branchId),
-          {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await updateDoc(ref, {
+            code: cleanCode,
+            location: cleanLocation,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
             id: def.id,
             name: def.name,
-            code: def.code,
-            location: data.location.trim().slice(0, 200),
-            managerName: data.managerName.trim().slice(0, 100),
-            phone: data.phone.trim().slice(0, 40),
-            monthlyTarget: Math.max(0, Math.round(Number(data.monthlyTarget) || 0)),
+            code: cleanCode,
+            location: cleanLocation,
+            managerName: def.managerName,
+            phone: def.phone,
+            monthlyTarget: def.monthlyTarget,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
+          });
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, `branches/${branchId}`);
       }

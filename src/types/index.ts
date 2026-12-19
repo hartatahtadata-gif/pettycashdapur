@@ -92,9 +92,6 @@ export const INCOME_CATEGORIES = [
 ];
 
 export const EXPENSE_CATEGORIES = [
-  'Bahan Baku Utama',
-  'Sayur & Bumbu Dapur',
-  'Protein (Ayam, Ikan, Telur, Daging)',
   'Gas, Listrik & Air',
   'Kemasan & Peralatan Sekali Pakai',
   'Gaji & Upah Karyawan',
