@@ -126,6 +126,7 @@ export const INCOME_CATEGORIES = [
 
 export const EXPENSE_CATEGORIES = [
   'Dana RAB',
+  'Pembelian Sarpras',
   'Gas, Listrik & Air',
   'Kemasan & Peralatan Sekali Pakai',
   'Gaji & Upah Karyawan',
