@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Database,
+  History,
   Plus,
   ReceiptText,
   Wallet,
@@ -33,6 +34,7 @@ import {
   clampPercent,
   formatCompactRupiah,
   formatDateId,
+  formatMonthLabel,
   formatPercent,
   formatRupiah,
   formatShortMonthLabel,
@@ -56,6 +58,14 @@ interface OverviewViewProps {
 
 const PIE_COLORS = ['#0f766e', '#2563eb', '#d97706', '#64748b', '#0891b2', '#e11d48'];
 
+function getPreviousMonthKey(monthKey: string): string | null {
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) return null;
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) return null;
+  if (m === 1) return `${y - 1}-12`;
+  return `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
 export function OverviewView({
   isAdminPusat,
   scopeBranch,
@@ -73,14 +83,28 @@ export function OverviewView({
 }: OverviewViewProps) {
   const [seeding, setSeeding] = useState(false);
 
+  const prevMonthKey = monthFilter === 'all' ? null : getPreviousMonthKey(monthFilter);
+
   const stats = useMemo(() => {
+    const previousBalance =
+      monthFilter === 'all'
+        ? 0
+        : allScopedTransactions
+            .filter((t) => t.monthKey && t.monthKey < monthFilter)
+            .reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+
+    const previousTxCount =
+      monthFilter === 'all'
+        ? 0
+        : allScopedTransactions.filter((t) => t.monthKey && t.monthKey < monthFilter).length;
+
     const income = transactions
       .filter((t) => t.type === 'income')
       .reduce((s, t) => s + t.amount, 0);
     const expense = transactions
       .filter((t) => t.type === 'expense')
       .reduce((s, t) => s + t.amount, 0);
-    const net = income - expense;
+    const net = previousBalance + income - expense;
 
     const spentByRab = new Map<string, number>();
     for (const tx of allScopedTransactions) {
@@ -88,15 +112,18 @@ export function OverviewView({
         spentByRab.set(tx.rabId, (spentByRab.get(tx.rabId) ?? 0) + tx.amount);
       }
     }
-    const rabTarget = rabs.reduce((s, r) => s + r.targetAmount, 0);
-    const rabRealized = rabs.reduce((s, r) => s + (spentByRab.get(r.id) ?? 0), 0);
-    const rabPct = rabTarget > 0 ? (rabRealized / rabTarget) * 100 : 0;
 
-    return { income, expense, net, rabTarget, rabRealized, rabPct, spentByRab };
-  }, [transactions, allScopedTransactions, rabs]);
+    return { previousBalance, previousTxCount, income, expense, net, spentByRab };
+  }, [transactions, allScopedTransactions, monthFilter]);
 
   const branchCards = useMemo(() => {
     return branches.map((b) => {
+      const bPrevBalance =
+        monthFilter === 'all'
+          ? 0
+          : allScopedTransactions
+              .filter((t) => t.branchId === b.id && t.monthKey && t.monthKey < monthFilter)
+              .reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
       const bTx = transactions.filter((t) => t.branchId === b.id);
       const inc = bTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
       const exp = bTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
@@ -105,15 +132,16 @@ export function OverviewView({
       const real = bRabs.reduce((s, r) => s + (stats.spentByRab.get(r.id) ?? 0), 0);
       return {
         branch: b,
+        prevBalance: bPrevBalance,
         income: inc,
         expense: exp,
-        net: inc - exp,
+        net: bPrevBalance + inc - exp,
         txCount: bTx.length,
         rabCount: bRabs.length,
         rabPct: pagu > 0 ? (real / pagu) * 100 : 0,
       };
     });
-  }, [branches, transactions, rabs, stats.spentByRab]);
+  }, [branches, transactions, allScopedTransactions, monthFilter, rabs, stats.spentByRab]);
 
   const monthlyTrend = useMemo(() => {
     const map = new Map<string, { monthKey: string; label: string; pemasukan: number; pengeluaran: number }>();
@@ -221,8 +249,27 @@ export function OverviewView({
 
   return (
     <div className="space-y-6">
-      {/* KPI Strip */}
+      {/* KPI Strip: Saldo Bulan Sebelumnya + Total Pemasukan - Total Pengeluaran = Saldo Bersih */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-medium text-slate-500">Saldo Bulan Sebelumnya</span>
+            <History className="w-4 h-4 text-slate-500" />
+          </div>
+          <p
+            className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
+              stats.previousBalance >= 0 ? 'text-slate-900' : 'text-rose-700'
+            }`}
+          >
+            {formatRupiah(stats.previousBalance)}
+          </p>
+          <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+            {prevMonthKey
+              ? `Saldo akhir ${formatMonthLabel(prevMonthKey)}`
+              : 'Semua periode dipilih (saldo awal Rp 0)'}
+          </p>
+        </div>
+
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-slate-500">Total Pemasukan</span>
@@ -268,45 +315,10 @@ export function OverviewView({
             {formatRupiah(stats.net)}
           </p>
           <p className="text-xs text-slate-500 mt-1.5">
-            {monthFilter === 'all' ? 'Akumulasi seluruh periode' : `Periode ${monthFilter}`}
+            {monthFilter === 'all'
+              ? 'Akumulasi seluruh periode'
+              : `Saldo awal + masuk − keluar · ${formatMonthLabel(monthFilter)}`}
           </p>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-slate-500">Serapan RAB</span>
-            <span
-              className={`text-xs font-medium tabular-nums ${
-                stats.rabPct > 100
-                  ? 'text-rose-700'
-                  : stats.rabPct >= 85
-                    ? 'text-amber-700'
-                    : 'text-teal-700'
-              }`}
-            >
-              {formatPercent(stats.rabPct)}
-            </span>
-          </div>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
-            {formatCompactRupiah(stats.rabRealized)}
-          </p>
-          <div className="mt-2.5">
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  stats.rabPct > 100
-                    ? 'bg-rose-600'
-                    : stats.rabPct >= 85
-                      ? 'bg-amber-500'
-                      : 'bg-teal-600'
-                }`}
-                style={{ width: `${clampPercent(stats.rabPct)}%` }}
-              />
-            </div>
-            <p className="text-xs text-slate-500 mt-1 tabular-nums">
-              dari pagu {formatCompactRupiah(stats.rabTarget)} · {rabs.length} RAB
-            </p>
-          </div>
         </div>
       </div>
 
@@ -320,7 +332,7 @@ export function OverviewView({
             <span className="text-xs text-slate-500">Klik cabang untuk melihat detail</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {branchCards.map(({ branch, income, expense, net, txCount, rabCount, rabPct }) => (
+            {branchCards.map(({ branch, prevBalance, income, expense, net, txCount, rabCount, rabPct }) => (
               <button
                 key={branch.id}
                 type="button"
@@ -336,6 +348,19 @@ export function OverviewView({
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
+
+                {prevMonthKey && (
+                  <div className="flex items-baseline justify-between gap-2 text-xs mb-2.5 pb-2.5 border-b border-slate-100">
+                    <span className="text-slate-500">Saldo bln lalu</span>
+                    <span
+                      className={`font-mono font-medium tabular-nums ${
+                        prevBalance >= 0 ? 'text-slate-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {formatRupiah(prevBalance)}
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3 text-xs mb-3.5 pb-3.5 border-b border-slate-100">
                   <div>
