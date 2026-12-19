@@ -4,25 +4,31 @@ import {
   DEFAULT_BRANCHES,
   PAYMENT_METHOD_LABELS,
   RAB_STATUS_LABELS,
+  SUB_BRANCH_MAP,
   type BranchId,
   type Rab,
   type ScopeBranch,
+  type ScopeSubBranch,
   type Transaction,
 } from '../types';
 import { formatMonthLabel } from './format';
 
 interface ExportOptions {
   scopeBranch: ScopeBranch;
+  scopeSubBranch?: ScopeSubBranch;
   monthFilter: string; // 'all' or 'YYYY-MM'
   transactions: Transaction[];
   rabs: Rab[];
   exportedBy: string;
 }
 
-function getScopeLabel(scopeBranch: ScopeBranch): string {
-  return scopeBranch === 'all'
-    ? 'Konsolidasi Semua Cabang'
-    : BRANCH_MAP[scopeBranch].name;
+function getScopeLabel(scopeBranch: ScopeBranch, scopeSubBranch: ScopeSubBranch = 'all'): string {
+  if (scopeBranch === 'all') return 'Konsolidasi Semua Cabang';
+  const base = BRANCH_MAP[scopeBranch].name;
+  if (scopeSubBranch !== 'all' && SUB_BRANCH_MAP[scopeSubBranch]) {
+    return `${base} - ${SUB_BRANCH_MAP[scopeSubBranch].name}`;
+  }
+  return base;
 }
 
 function getMonthText(monthFilter: string): string {
@@ -41,6 +47,7 @@ function buildRabSpentMap(transactions: Transaction[]): Map<string, number> {
 
 export function exportFinancialWorkbook({
   scopeBranch,
+  scopeSubBranch = 'all',
   monthFilter,
   transactions,
   rabs,
@@ -63,7 +70,7 @@ export function exportFinancialWorkbook({
   // Sheet 1: Ringkasan
   const summaryRows = [
     ['LAPORAN KEUANGAN KASDAPUR GROUP'],
-    ['Cakupan', getScopeLabel(scopeBranch)],
+    ['Cakupan', getScopeLabel(scopeBranch, scopeSubBranch)],
     ['Periode', getMonthText(monthFilter)],
     ['Diekspor Oleh', exportedBy],
     ['Waktu Ekspor', nowStr],
@@ -136,6 +143,7 @@ export function exportFinancialWorkbook({
     No: idx + 1,
     Tanggal: t.date,
     Cabang: BRANCH_MAP[t.branchId]?.name ?? t.branchId,
+    'Sub-Dapur': t.subBranchId && SUB_BRANCH_MAP[t.subBranchId] ? SUB_BRANCH_MAP[t.subBranchId].name : '',
     Jenis: t.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
     Kategori: t.category,
     Keterangan: t.description,
@@ -157,6 +165,7 @@ export function exportFinancialWorkbook({
     { wch: 5 },
     { wch: 12 },
     { wch: 22 },
+    { wch: 16 },
     { wch: 13 },
     { wch: 24 },
     { wch: 36 },
@@ -179,6 +188,7 @@ export function exportFinancialWorkbook({
         txItemRows.push({
           Tanggal: t.date,
           Cabang: BRANCH_MAP[t.branchId]?.name ?? t.branchId,
+          'Sub-Dapur': t.subBranchId && SUB_BRANCH_MAP[t.subBranchId] ? SUB_BRANCH_MAP[t.subBranchId].name : '',
           Jenis: t.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
           Kategori: t.category,
           'No. Referensi': t.referenceNo || '',
@@ -202,6 +212,7 @@ export function exportFinancialWorkbook({
     wsTxItems['!cols'] = [
       { wch: 12 },
       { wch: 22 },
+      { wch: 16 },
       { wch: 13 },
       { wch: 22 },
       { wch: 16 },
@@ -224,6 +235,7 @@ export function exportFinancialWorkbook({
       No: idx + 1,
       'Kode RAB': r.code,
       Cabang: BRANCH_MAP[r.branchId]?.name ?? r.branchId,
+      'Sub-Dapur': r.subBranchId && SUB_BRANCH_MAP[r.subBranchId] ? SUB_BRANCH_MAP[r.subBranchId].name : '',
       'Judul RAB': r.title,
       Kategori: r.category,
       Status: RAB_STATUS_LABELS[r.status] ?? r.status,
@@ -244,6 +256,7 @@ export function exportFinancialWorkbook({
     { wch: 5 },
     { wch: 14 },
     { wch: 22 },
+    { wch: 16 },
     { wch: 30 },
     { wch: 20 },
     { wch: 12 },
@@ -305,7 +318,12 @@ export function exportFinancialWorkbook({
   XLSX.utils.book_append_sheet(wb, wsItems, 'Rincian Item RAB');
 
   // File name
-  const scopeSlug = scopeBranch === 'all' ? 'konsolidasi' : scopeBranch;
+  const scopeSlug =
+    scopeBranch === 'all'
+      ? 'konsolidasi'
+      : scopeSubBranch !== 'all'
+        ? `${scopeBranch}_${scopeSubBranch}`
+        : scopeBranch;
   const periodSlug = monthFilter === 'all' ? 'semua-periode' : monthFilter;
   const filename = `KasDapur_${scopeSlug}_${periodSlug}.xlsx`;
   XLSX.writeFile(wb, filename);

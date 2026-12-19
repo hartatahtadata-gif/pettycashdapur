@@ -11,6 +11,7 @@ import {
 import {
   BRANCH_MAP,
   RAB_STATUS_LABELS,
+  SUB_BRANCH_MAP,
   type Rab,
   type RabStatus,
   type ScopeBranch,
@@ -252,6 +253,14 @@ export function RabView({
                           <>
                             <span aria-hidden="true">·</span>
                             <span>{BRANCH_MAP[rab.branchId].name}</span>
+                          </>
+                        )}
+                        {rab.subBranchId && SUB_BRANCH_MAP[rab.subBranchId] && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-teal-700 font-medium">
+                              {SUB_BRANCH_MAP[rab.subBranchId].name}
+                            </span>
                           </>
                         )}
                         <span aria-hidden="true">·</span>

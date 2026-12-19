@@ -23,11 +23,13 @@ import {
 } from 'recharts';
 import {
   BRANCH_MAP,
+  SUB_BRANCHES_BY_PARENT,
   type ActiveTab,
   type BranchId,
   type BranchInfo,
   type Rab,
   type ScopeBranch,
+  type ScopeSubBranch,
   type Transaction,
 } from '../types';
 import {
@@ -43,12 +45,14 @@ import {
 interface OverviewViewProps {
   isAdminPusat: boolean;
   scopeBranch: ScopeBranch;
+  scopeSubBranch?: ScopeSubBranch;
   monthFilter: string;
   branches: BranchInfo[];
   transactions: Transaction[];
   allScopedTransactions: Transaction[]; // ignores monthFilter for monthly trend chart
   rabs: Rab[];
   onSelectBranch: (b: ScopeBranch) => void;
+  onSelectSubBranch?: (sub: ScopeSubBranch) => void;
   onNavigate: (tab: ActiveTab) => void;
   onOpenNewTx: () => void;
   onOpenNewRab: () => void;
@@ -69,12 +73,14 @@ function getPreviousMonthKey(monthKey: string): string | null {
 export function OverviewView({
   isAdminPusat,
   scopeBranch,
+  scopeSubBranch = 'all',
   monthFilter,
   branches,
   transactions,
   allScopedTransactions,
   rabs,
   onSelectBranch,
+  onSelectSubBranch,
   onNavigate,
   onOpenNewTx,
   onOpenNewRab,
@@ -142,6 +148,32 @@ export function OverviewView({
       };
     });
   }, [branches, transactions, allScopedTransactions, monthFilter, rabs, stats.spentByRab]);
+
+  const subBranchList = scopeBranch === 'all' ? [] : SUB_BRANCHES_BY_PARENT[scopeBranch];
+  const subBranchCards = useMemo(() => {
+    if (subBranchList.length === 0 || scopeSubBranch !== 'all') return [];
+    return subBranchList.map((sub) => {
+      const sPrevBalance =
+        monthFilter === 'all'
+          ? 0
+          : allScopedTransactions
+              .filter((t) => t.subBranchId === sub.id && t.monthKey && t.monthKey < monthFilter)
+              .reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+      const sTx = transactions.filter((t) => t.subBranchId === sub.id);
+      const inc = sTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const exp = sTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const sRabs = rabs.filter((r) => r.subBranchId === sub.id);
+      return {
+        sub,
+        prevBalance: sPrevBalance,
+        income: inc,
+        expense: exp,
+        net: sPrevBalance + inc - exp,
+        txCount: sTx.length,
+        rabCount: sRabs.length,
+      };
+    });
+  }, [subBranchList, scopeSubBranch, transactions, allScopedTransactions, monthFilter, rabs]);
 
   const monthlyTrend = useMemo(() => {
     const map = new Map<string, { monthKey: string; label: string; pemasukan: number; pengeluaran: number }>();
@@ -247,80 +279,102 @@ export function OverviewView({
     );
   }
 
+  const isExpenseOnlySubTab =
+    scopeSubBranch === 'ngasem' ||
+    scopeSubBranch === 'tugurejo' ||
+    scopeSubBranch === 'pagu';
+
   return (
     <div className="space-y-6">
       {/* KPI Strip: Saldo Bulan Sebelumnya + Total Pemasukan - Total Pengeluaran = Saldo Bersih */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-slate-500">Saldo Bulan Sebelumnya</span>
-            <History className="w-4 h-4 text-slate-500" />
+      {isExpenseOnlySubTab ? (
+        <div className="grid grid-cols-1 max-w-sm">
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-500">Total Pengeluaran</span>
+              <ArrowDownRight className="w-4 h-4 text-rose-600" />
+            </div>
+            <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
+              {formatRupiah(stats.expense)}
+            </p>
+            <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+              {transactions.filter((t) => t.type === 'expense').length} transaksi keluar
+            </p>
           </div>
-          <p
-            className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
-              stats.previousBalance >= 0 ? 'text-slate-900' : 'text-rose-700'
-            }`}
-          >
-            {formatRupiah(stats.previousBalance)}
-          </p>
-          <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
-            {prevMonthKey
-              ? `Saldo akhir ${formatMonthLabel(prevMonthKey)}`
-              : 'Semua periode dipilih (saldo awal Rp 0)'}
-          </p>
         </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-slate-500">Total Pemasukan</span>
-            <ArrowUpRight className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
-            {formatRupiah(stats.income)}
-          </p>
-          <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
-            {transactions.filter((t) => t.type === 'income').length} transaksi masuk
-          </p>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-slate-500">Total Pengeluaran</span>
-            <ArrowDownRight className="w-4 h-4 text-rose-600" />
-          </div>
-          <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
-            {formatRupiah(stats.expense)}
-          </p>
-          <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
-            {transactions.filter((t) => t.type === 'expense').length} transaksi keluar
-          </p>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-slate-500">Saldo Bersih</span>
-            <span
-              className={`text-xs font-medium ${
-                stats.net >= 0 ? 'text-emerald-700' : 'text-rose-700'
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-500">Saldo Bulan Sebelumnya</span>
+              <History className="w-4 h-4 text-slate-500" />
+            </div>
+            <p
+              className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
+                stats.previousBalance >= 0 ? 'text-slate-900' : 'text-rose-700'
               }`}
             >
-              {stats.net >= 0 ? 'Surplus' : 'Defisit'}
-            </span>
+              {formatRupiah(stats.previousBalance)}
+            </p>
+            <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+              {prevMonthKey
+                ? `Saldo akhir ${formatMonthLabel(prevMonthKey)}`
+                : 'Semua periode dipilih (saldo awal Rp 0)'}
+            </p>
           </div>
-          <p
-            className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
-              stats.net >= 0 ? 'text-slate-900' : 'text-rose-700'
-            }`}
-          >
-            {formatRupiah(stats.net)}
-          </p>
-          <p className="text-xs text-slate-500 mt-1.5">
-            {monthFilter === 'all'
-              ? 'Akumulasi seluruh periode'
-              : `Saldo awal + masuk − keluar · ${formatMonthLabel(monthFilter)}`}
-          </p>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-500">Total Pemasukan</span>
+              <ArrowUpRight className="w-4 h-4 text-emerald-600" />
+            </div>
+            <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
+              {formatRupiah(stats.income)}
+            </p>
+            <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+              {transactions.filter((t) => t.type === 'income').length} transaksi masuk
+            </p>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-500">Total Pengeluaran</span>
+              <ArrowDownRight className="w-4 h-4 text-rose-600" />
+            </div>
+            <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums tracking-tight">
+              {formatRupiah(stats.expense)}
+            </p>
+            <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+              {transactions.filter((t) => t.type === 'expense').length} transaksi keluar
+            </p>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-500">Saldo Bersih</span>
+              <span
+                className={`text-xs font-medium ${
+                  stats.net >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                {stats.net >= 0 ? 'Surplus' : 'Defisit'}
+              </span>
+            </div>
+            <p
+              className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
+                stats.net >= 0 ? 'text-slate-900' : 'text-rose-700'
+              }`}
+            >
+              {formatRupiah(stats.net)}
+            </p>
+            <p className="text-xs text-slate-500 mt-1.5">
+              {monthFilter === 'all'
+                ? 'Akumulasi seluruh periode'
+                : `Saldo awal + masuk − keluar · ${formatMonthLabel(monthFilter)}`}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Consolidated 3-Kitchen Summary Cards (Admin Pusat in 'all' view) */}
       {isAdminPusat && scopeBranch === 'all' && (
@@ -389,6 +443,84 @@ export function OverviewView({
                 </div>
                 <p className="text-xs text-slate-500 mt-2 tabular-nums">
                   {txCount} transaksi · {rabCount} RAB · serapan {formatPercent(rabPct)}
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Sub-Kitchen Summary Cards (Dapur Papar-Wates / Dapur Pagu Group) */}
+      {subBranchCards.length > 0 && onSelectSubBranch && (
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              Ringkasan per Sub-Dapur
+            </h2>
+            <span className="text-xs text-slate-500">Klik unit dapur untuk melihat detail</span>
+          </div>
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              subBranchCards.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'
+            }`}
+          >
+            {subBranchCards.map(({ sub, prevBalance, income, expense, net, txCount, rabCount }) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => onSelectSubBranch(sub.id)}
+                className="text-left bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-600 transition-colors cursor-pointer group"
+              >
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-mono text-slate-500">{sub.code}</p>
+                    <h3 className="font-display text-sm font-bold text-slate-900 truncate mt-0.5">
+                      {sub.name}
+                    </h3>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </div>
+
+                {prevMonthKey && (
+                  <div className="flex items-baseline justify-between gap-2 text-xs mb-2.5 pb-2.5 border-b border-slate-100">
+                    <span className="text-slate-500">Saldo bln lalu</span>
+                    <span
+                      className={`font-mono font-medium tabular-nums ${
+                        prevBalance >= 0 ? 'text-slate-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {formatRupiah(prevBalance)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 text-xs mb-3.5 pb-3.5 border-b border-slate-100">
+                  <div>
+                    <span className="text-slate-500 block">Pemasukan</span>
+                    <span className="font-mono font-semibold text-emerald-700 tabular-nums mt-0.5 block">
+                      {formatCompactRupiah(income)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Pengeluaran</span>
+                    <span className="font-mono font-semibold text-rose-700 tabular-nums mt-0.5 block">
+                      {formatCompactRupiah(expense)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="text-slate-500">Saldo Bersih</span>
+                  <span
+                    className={`font-mono font-semibold tabular-nums ${
+                      net >= 0 ? 'text-slate-900' : 'text-rose-700'
+                    }`}
+                  >
+                    {formatRupiah(net)}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-2 tabular-nums">
+                  {txCount} transaksi · {rabCount} RAB
                 </p>
               </button>
             ))}

@@ -1,12 +1,22 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type BranchId = 'wonojoyo-4' | 'papar-wates' | 'pagu-group';
+export type SubBranchId = 'papar' | 'wates' | 'ngasem' | 'tugurejo' | 'pagu';
+export type ScopeSubBranch = SubBranchId | 'all';
 export type UserBranchId = BranchId | 'all' | 'none';
 export type UserRole = 'admin_pusat' | 'branch_admin' | 'branch_staff' | 'pending';
 export type TransactionType = 'income' | 'expense';
 export type PaymentMethod = 'tunai' | 'transfer' | 'qris' | 'giro';
 export type RabStatus = 'draft' | 'aktif' | 'selesai' | 'ditutup';
 export type ScopeBranch = BranchId | 'all';
+
+export interface SubBranchInfo {
+  id: SubBranchId;
+  parentBranchId: BranchId;
+  name: string;
+  shortName: string;
+  code: string;
+}
 
 export interface BranchInfo {
   id: BranchId;
@@ -62,6 +72,28 @@ export const BRANCH_MAP: Record<BranchId, BranchInfo> = {
   'wonojoyo-4': DEFAULT_BRANCHES[0],
   'papar-wates': DEFAULT_BRANCHES[1],
   'pagu-group': DEFAULT_BRANCHES[2],
+};
+
+export const SUB_BRANCHES: SubBranchInfo[] = [
+  { id: 'papar', parentBranchId: 'papar-wates', name: 'Dapur Papar', shortName: 'Papar', code: 'DP' },
+  { id: 'wates', parentBranchId: 'papar-wates', name: 'Dapur Wates', shortName: 'Wates', code: 'DW' },
+  { id: 'ngasem', parentBranchId: 'pagu-group', name: 'Dapur Ngasem', shortName: 'Ngasem', code: 'DN' },
+  { id: 'tugurejo', parentBranchId: 'pagu-group', name: 'Dapur Tugurejo', shortName: 'Tugurejo', code: 'DT' },
+  { id: 'pagu', parentBranchId: 'pagu-group', name: 'Dapur Pagu', shortName: 'Pagu', code: 'DPG-1' },
+];
+
+export const SUB_BRANCH_MAP: Record<SubBranchId, SubBranchInfo> = {
+  papar: SUB_BRANCHES[0],
+  wates: SUB_BRANCHES[1],
+  ngasem: SUB_BRANCHES[2],
+  tugurejo: SUB_BRANCHES[3],
+  pagu: SUB_BRANCHES[4],
+};
+
+export const SUB_BRANCHES_BY_PARENT: Record<BranchId, SubBranchInfo[]> = {
+  'wonojoyo-4': [],
+  'papar-wates': SUB_BRANCHES.filter((s) => s.parentBranchId === 'papar-wates'),
+  'pagu-group': SUB_BRANCHES.filter((s) => s.parentBranchId === 'pagu-group'),
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -144,6 +176,7 @@ export interface RabItem {
 export interface Rab {
   id: string;
   branchId: BranchId;
+  subBranchId?: SubBranchId | '';
   code: string;
   title: string;
   category: string;
@@ -171,6 +204,7 @@ export interface TransactionItem {
 export interface Transaction {
   id: string;
   branchId: BranchId;
+  subBranchId?: SubBranchId | '';
   type: TransactionType;
   date: string; // YYYY-MM-DD
   monthKey: string; // YYYY-MM

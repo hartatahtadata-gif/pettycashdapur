@@ -5,6 +5,7 @@ import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
   PAYMENT_METHOD_LABELS,
+  SUB_BRANCH_MAP,
   type ScopeBranch,
   type Transaction,
   type UserProfile,
@@ -269,7 +270,12 @@ export function TransactionsView({
                         </td>
                         {scopeBranch === 'all' && (
                           <td className="py-3 px-3 text-xs text-slate-700 whitespace-nowrap">
-                            {BRANCH_MAP[tx.branchId]?.shortName}
+                            <span>{BRANCH_MAP[tx.branchId]?.shortName}</span>
+                            {tx.subBranchId && SUB_BRANCH_MAP[tx.subBranchId] && (
+                              <span className="block text-[11px] text-teal-700">
+                                {SUB_BRANCH_MAP[tx.subBranchId].name}
+                              </span>
+                            )}
                           </td>
                         )}
                         <td className="py-3 px-3 min-w-[220px]">
@@ -286,6 +292,14 @@ export function TransactionsView({
                             </span>
                             <span aria-hidden="true"> · </span>
                             <span>{tx.category}</span>
+                            {scopeBranch !== 'all' && tx.subBranchId && SUB_BRANCH_MAP[tx.subBranchId] && (
+                              <>
+                                <span aria-hidden="true"> · </span>
+                                <span className="text-teal-700 font-medium">
+                                  {SUB_BRANCH_MAP[tx.subBranchId].name}
+                                </span>
+                              </>
+                            )}
                             {tx.rabTitle && (
                               <>
                                 <span aria-hidden="true"> · </span>

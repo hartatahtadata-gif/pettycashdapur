@@ -85,8 +85,9 @@ service cloud.firestore {
 
     function isValidRab(data) {
       return data.keys().hasAll(['branchId', 'code', 'title', 'category', 'startDate', 'endDate', 'targetAmount', 'status', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['branchId', 'code', 'title', 'category', 'period', 'startDate', 'endDate', 'targetAmount', 'status', 'notes', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'subBranchId', 'code', 'title', 'category', 'period', 'startDate', 'endDate', 'targetAmount', 'status', 'notes', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidBranchId(data.branchId)
+        && (!('subBranchId' in data) || data.subBranchId in ['', 'papar', 'wates', 'ngasem', 'tugurejo', 'pagu'])
         && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
@@ -122,8 +123,9 @@ service cloud.firestore {
 
     function isValidTransaction(data) {
       return data.keys().hasAll(['branchId', 'type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['branchId', 'type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'referenceNo', 'rabId', 'rabTitle', 'rabItemName', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'subBranchId', 'type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'referenceNo', 'rabId', 'rabTitle', 'rabItemName', 'items', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidBranchId(data.branchId)
+        && (!('subBranchId' in data) || data.subBranchId in ['', 'papar', 'wates', 'ngasem', 'tugurejo', 'pagu'])
         && data.type in ['income', 'expense']
         && isValidDateStr(data.date)
         && isValidMonthKey(data.monthKey)
@@ -192,7 +194,7 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'title', 'category', 'period', 'startDate', 'endDate', 'targetAmount', 'status', 'notes', 'items', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subBranchId', 'code', 'title', 'category', 'period', 'startDate', 'endDate', 'targetAmount', 'status', 'notes', 'items', 'updatedAt']);
       allow delete: if isValidId(rabId);
     }
 
@@ -210,7 +212,7 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'referenceNo', 'rabId', 'rabTitle', 'rabItemName', 'items', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subBranchId', 'type', 'date', 'monthKey', 'category', 'amount', 'description', 'paymentMethod', 'referenceNo', 'rabId', 'rabTitle', 'rabItemName', 'items', 'updatedAt']);
       allow delete: if isValidId(txId);
     }
   }

@@ -28,6 +28,7 @@ import {
   type Rab,
   type RabItem,
   type RabStatus,
+  type SubBranchId,
   type Transaction,
   type TransactionItem,
   type TransactionType,
@@ -38,6 +39,7 @@ import {
 
 export interface TransactionInput {
   branchId: BranchId;
+  subBranchId?: SubBranchId | '';
   type: TransactionType;
   date: string;
   category: string;
@@ -53,6 +55,7 @@ export interface TransactionInput {
 
 export interface RabInput {
   branchId: BranchId;
+  subBranchId?: SubBranchId | '';
   code: string;
   title: string;
   category: string;
@@ -251,6 +254,7 @@ export function useFinanceData(selectedOperatorUid: string) {
       const monthKey = dateStr.slice(0, 7);
       const payload = {
         branchId: input.branchId,
+        subBranchId: input.subBranchId ?? '',
         type: input.type,
         date: dateStr,
         monthKey,
@@ -281,6 +285,7 @@ export function useFinanceData(selectedOperatorUid: string) {
     const patch: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
     };
+    if (input.subBranchId !== undefined) patch.subBranchId = input.subBranchId;
     if (input.type) patch.type = input.type;
     if (input.date) {
       patch.date = input.date.slice(0, 10);
@@ -361,6 +366,7 @@ export function useFinanceData(selectedOperatorUid: string) {
 
       const payload = {
         branchId: input.branchId,
+        subBranchId: input.subBranchId ?? '',
         code: input.code.trim().slice(0, 40),
         title: input.title.trim().slice(0, 160),
         category: input.category.trim().slice(0, 80),
@@ -389,6 +395,7 @@ export function useFinanceData(selectedOperatorUid: string) {
     const patch: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
     };
+    if (input.subBranchId !== undefined) patch.subBranchId = input.subBranchId;
     if (input.code !== undefined) patch.code = input.code.trim().slice(0, 40);
     if (input.title !== undefined) patch.title = input.title.trim().slice(0, 160);
     if (input.category !== undefined) patch.category = input.category.trim().slice(0, 80);

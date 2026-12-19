@@ -3,6 +3,7 @@ import { Pencil, X } from 'lucide-react';
 import {
   BRANCH_MAP,
   PAYMENT_METHOD_LABELS,
+  SUB_BRANCH_MAP,
   type Transaction,
 } from '../types';
 import { formatDateId, formatRupiah } from '../lib/format';
@@ -108,6 +109,9 @@ export function TransactionDetailModal({
               <dt className="text-xs text-slate-500">Cabang Dapur</dt>
               <dd className="font-medium text-slate-900 mt-0.5">
                 {branch ? `${branch.name} (${branch.code})` : transaction.branchId}
+                {transaction.subBranchId && SUB_BRANCH_MAP[transaction.subBranchId]
+                  ? ` — ${SUB_BRANCH_MAP[transaction.subBranchId].name}`
+                  : ''}
               </dd>
             </div>
             <div>

@@ -5,9 +5,11 @@ import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
   PAYMENT_METHOD_LABELS,
+  SUB_BRANCHES_BY_PARENT,
   type BranchId,
   type PaymentMethod,
   type Rab,
+  type SubBranchId,
   type Transaction,
   type TransactionItem,
   type TransactionType,
@@ -20,6 +22,7 @@ interface TransactionModalProps {
   open: boolean;
   profile: UserProfile;
   defaultBranchId: BranchId;
+  defaultSubBranchId?: SubBranchId | '';
   editingTx: Transaction | null;
   prelinkRab?: Rab | null;
   rabs: Rab[];
@@ -65,6 +68,7 @@ export function TransactionModal({
   open,
   profile,
   defaultBranchId,
+  defaultSubBranchId = '',
   editingTx,
   prelinkRab = null,
   rabs,
@@ -74,6 +78,7 @@ export function TransactionModal({
   const isAdminPusat = profile.role === 'admin_pusat';
 
   const [branchId, setBranchId] = useState<BranchId>(defaultBranchId);
+  const [subBranchId, setSubBranchId] = useState<SubBranchId | ''>(defaultSubBranchId);
   const [type, setType] = useState<TransactionType>('expense');
   const [date, setDate] = useState(getTodayISO());
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
@@ -92,6 +97,7 @@ export function TransactionModal({
     setError(null);
     if (editingTx) {
       setBranchId(editingTx.branchId);
+      setSubBranchId(editingTx.subBranchId ?? '');
       setType(editingTx.type);
       setDate(editingTx.date);
       setCategory(editingTx.category);
@@ -139,6 +145,9 @@ export function TransactionModal({
               ? profile.branchId
               : 'wonojoyo-4') as BranchId);
       setBranchId(targetBranch);
+      const validSubs = SUB_BRANCHES_BY_PARENT[targetBranch];
+      const preSub = prelinkRab?.subBranchId || defaultSubBranchId;
+      setSubBranchId(validSubs.some((s) => s.id === preSub) ? (preSub as SubBranchId) : '');
       setType('expense');
       setDate(getTodayISO());
       setCategory(EXPENSE_CATEGORIES[0]);
@@ -150,7 +159,9 @@ export function TransactionModal({
       setRabId(prelinkRab?.id ?? '');
       setRabItemName('');
     }
-  }, [open, editingTx, prelinkRab, defaultBranchId, isAdminPusat, profile.branchId]);
+  }, [open, editingTx, prelinkRab, defaultBranchId, defaultSubBranchId, isAdminPusat, profile.branchId]);
+
+  const subBranchOptions = SUB_BRANCHES_BY_PARENT[branchId];
 
   const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
@@ -236,6 +247,7 @@ export function TransactionModal({
         await onSave(
           {
             branchId,
+            subBranchId: subBranchOptions.length > 0 ? subBranchId : '',
             type: 'income',
             date,
             category,
@@ -307,6 +319,7 @@ export function TransactionModal({
       await onSave(
         {
           branchId,
+          subBranchId: subBranchOptions.length > 0 ? subBranchId : '',
           type: 'expense',
           date,
           category,
@@ -393,7 +406,11 @@ export function TransactionModal({
 
           {type === 'income' ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  subBranchOptions.length > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                }`}
+              >
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Cabang Dapur</label>
                   <select
@@ -401,6 +418,7 @@ export function TransactionModal({
                     disabled={!isAdminPusat || Boolean(editingTx)}
                     onChange={(e) => {
                       setBranchId(e.target.value as BranchId);
+                      setSubBranchId('');
                       setRabId('');
                       setRabItemName('');
                     }}
@@ -413,6 +431,24 @@ export function TransactionModal({
                     ))}
                   </select>
                 </div>
+
+                {subBranchOptions.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Unit / Sub-Dapur</label>
+                    <select
+                      value={subBranchId}
+                      onChange={(e) => setSubBranchId(e.target.value as SubBranchId | '')}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                    >
+                      <option value="">Umum / Gabungan</option>
+                      {subBranchOptions.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Tanggal</label>
@@ -476,7 +512,11 @@ export function TransactionModal({
             </>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  subBranchOptions.length > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+                }`}
+              >
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Cabang Dapur</label>
                   <select
@@ -484,6 +524,7 @@ export function TransactionModal({
                     disabled={!isAdminPusat || Boolean(editingTx)}
                     onChange={(e) => {
                       setBranchId(e.target.value as BranchId);
+                      setSubBranchId('');
                       setRabId('');
                       setRabItemName('');
                     }}
@@ -496,6 +537,24 @@ export function TransactionModal({
                     ))}
                   </select>
                 </div>
+
+                {subBranchOptions.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Unit / Sub-Dapur</label>
+                    <select
+                      value={subBranchId}
+                      onChange={(e) => setSubBranchId(e.target.value as SubBranchId | '')}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                    >
+                      <option value="">Umum / Gabungan</option>
+                      {subBranchOptions.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Tanggal</label>

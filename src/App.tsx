@@ -27,10 +27,14 @@ import {
   BRANCH_MAP,
   DEFAULT_OPERATOR_PROFILE,
   ROLE_LABELS,
+  SUB_BRANCHES_BY_PARENT,
+  SUB_BRANCH_MAP,
   type ActiveTab,
   type BranchId,
   type Rab,
   type ScopeBranch,
+  type ScopeSubBranch,
+  type SubBranchId,
   type Transaction,
   type UserProfile,
 } from './types';
@@ -101,6 +105,7 @@ function DashboardShell() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [adminScopeBranch, setAdminScopeBranch] = useState<ScopeBranch>('all');
+  const [scopeSubBranch, setScopeSubBranch] = useState<ScopeSubBranch>('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -135,8 +140,32 @@ function DashboardShell() {
         ? profile.branchId
         : 'wonojoyo-4') as BranchId);
 
+  const subBranchesForScope =
+    scopeBranch === 'all' ? [] : SUB_BRANCHES_BY_PARENT[scopeBranch];
+
+  const activeSubBranch: ScopeSubBranch =
+    scopeSubBranch !== 'all' &&
+    subBranchesForScope.some((s) => s.id === scopeSubBranch)
+      ? scopeSubBranch
+      : 'all';
+
+  const handleSelectBranch = (b: ScopeBranch) => {
+    setAdminScopeBranch(b);
+    setScopeSubBranch('all');
+  };
+
+  const handleSelectSubBranch = (parent: BranchId, sub: ScopeSubBranch) => {
+    if (isAdminPusat) {
+      setAdminScopeBranch(parent);
+    }
+    setScopeSubBranch(sub);
+  };
+
   const defaultBranchForCreate: BranchId =
     scopeBranch === 'all' ? 'wonojoyo-4' : scopeBranch;
+
+  const defaultSubBranchForCreate: SubBranchId | '' =
+    activeSubBranch === 'all' ? '' : activeSubBranch;
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
@@ -147,9 +176,12 @@ function DashboardShell() {
   }, [finance.transactions]);
 
   const scopedTransactionsAllMonths = useMemo(() => {
-    if (scopeBranch === 'all') return finance.transactions;
-    return finance.transactions.filter((t) => t.branchId === scopeBranch);
-  }, [finance.transactions, scopeBranch]);
+    return finance.transactions.filter((t) => {
+      if (scopeBranch !== 'all' && t.branchId !== scopeBranch) return false;
+      if (activeSubBranch !== 'all' && t.subBranchId !== activeSubBranch) return false;
+      return true;
+    });
+  }, [finance.transactions, scopeBranch, activeSubBranch]);
 
   const scopedTransactions = useMemo(() => {
     if (monthFilter === 'all') return scopedTransactionsAllMonths;
@@ -157,9 +189,12 @@ function DashboardShell() {
   }, [scopedTransactionsAllMonths, monthFilter]);
 
   const scopedRabs = useMemo(() => {
-    if (scopeBranch === 'all') return finance.rabs;
-    return finance.rabs.filter((r) => r.branchId === scopeBranch);
-  }, [finance.rabs, scopeBranch]);
+    return finance.rabs.filter((r) => {
+      if (scopeBranch !== 'all' && r.branchId !== scopeBranch) return false;
+      if (activeSubBranch !== 'all' && r.subBranchId !== activeSubBranch) return false;
+      return true;
+    });
+  }, [finance.rabs, scopeBranch, activeSubBranch]);
 
   const handleSaveTransaction = async (input: TransactionInput, editingId?: string) => {
     try {
@@ -221,6 +256,7 @@ function DashboardShell() {
     try {
       exportFinancialWorkbook({
         scopeBranch,
+        scopeSubBranch: activeSubBranch,
         monthFilter,
         transactions: scopedTransactions,
         rabs: scopedRabs,
@@ -258,7 +294,11 @@ function DashboardShell() {
   };
 
   const scopeLabel =
-    scopeBranch === 'all' ? 'Semua Cabang (3 Dapur)' : BRANCH_MAP[scopeBranch].name;
+    scopeBranch === 'all'
+      ? 'Semua Cabang (3 Dapur)'
+      : activeSubBranch !== 'all'
+        ? `${BRANCH_MAP[scopeBranch].name} / ${SUB_BRANCH_MAP[activeSubBranch].name}`
+        : BRANCH_MAP[scopeBranch].name;
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200">
@@ -315,7 +355,7 @@ function DashboardShell() {
             <button
               type="button"
               onClick={() => {
-                setAdminScopeBranch('all');
+                handleSelectBranch('all');
                 setMobileMenuOpen(false);
               }}
               className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
@@ -327,30 +367,70 @@ function DashboardShell() {
               Konsolidasi Pusat (3 Dapur)
             </button>
             <div className="mt-1 space-y-0.5">
-              {finance.branches.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => {
-                    setAdminScopeBranch(b.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                    adminScopeBranch === b.id
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span className="truncate">{b.name}</span>
-                  <span
-                    className={`font-mono text-[10px] shrink-0 ${
-                      adminScopeBranch === b.id ? 'text-slate-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {b.code}
-                  </span>
-                </button>
-              ))}
+              {finance.branches.map((b) => {
+                const subs = SUB_BRANCHES_BY_PARENT[b.id];
+                const isBranchSelected = adminScopeBranch === b.id;
+                return (
+                  <div key={b.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectBranch(b.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                        isBranchSelected && activeSubBranch === 'all'
+                          ? 'bg-slate-900 text-white'
+                          : isBranchSelected
+                            ? 'bg-slate-100 text-slate-900'
+                            : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="truncate">{b.name}</span>
+                      <span
+                        className={`font-mono text-[10px] shrink-0 ${
+                          isBranchSelected && activeSubBranch === 'all'
+                            ? 'text-slate-300'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {b.code}
+                      </span>
+                    </button>
+                    {subs.length > 0 && (
+                      <div className="ml-3 pl-2.5 border-l border-slate-200 mt-0.5 mb-1 space-y-0.5">
+                        {subs.map((sub) => {
+                          const isSubActive = isBranchSelected && activeSubBranch === sub.id;
+                          return (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              onClick={() => {
+                                handleSelectSubBranch(b.id, sub.id);
+                                setMobileMenuOpen(false);
+                              }}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                                isSubActive
+                                  ? 'bg-teal-50 text-teal-800'
+                                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                              }`}
+                            >
+                              <span className="truncate">{sub.name}</span>
+                              <span
+                                className={`font-mono text-[9px] shrink-0 ${
+                                  isSubActive ? 'text-teal-600' : 'text-slate-400'
+                                }`}
+                              >
+                                {sub.code}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -480,6 +560,44 @@ function DashboardShell() {
             </div>
           )}
 
+          {/* Sub-Kitchen Tab Bar (inside Dapur Papar-Wates & Dapur Pagu Group) */}
+          {subBranchesForScope.length > 0 && activeTab !== 'users' && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex flex-wrap items-center p-1 bg-white border border-slate-200 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => setScopeSubBranch('all')}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    activeSubBranch === 'all'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Semua {scopeBranch !== 'all' ? BRANCH_MAP[scopeBranch].shortName : ''}
+                </button>
+                {subBranchesForScope.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setScopeSubBranch(sub.id)}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      activeSubBranch === sub.id
+                        ? 'bg-teal-700 text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    {sub.name}
+                  </button>
+                ))}
+              </div>
+              {activeSubBranch !== 'all' && (
+                <span className="text-xs text-slate-500">
+                  Menampilkan data khusus <strong className="text-slate-800">{SUB_BRANCH_MAP[activeSubBranch].name}</strong>
+                </span>
+              )}
+            </div>
+          )}
+
           {finance.loading ? (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -498,12 +616,14 @@ function DashboardShell() {
                 <OverviewView
                   isAdminPusat={isAdminPusat}
                   scopeBranch={scopeBranch}
+                  scopeSubBranch={activeSubBranch}
                   monthFilter={monthFilter}
                   branches={finance.branches}
                   transactions={scopedTransactions}
                   allScopedTransactions={scopedTransactionsAllMonths}
                   rabs={scopedRabs}
-                  onSelectBranch={(b) => setAdminScopeBranch(b)}
+                  onSelectBranch={handleSelectBranch}
+                  onSelectSubBranch={(sub) => setScopeSubBranch(sub)}
                   onNavigate={(tab) => setActiveTab(tab)}
                   onOpenNewTx={() => {
                     setEditingTx(null);
@@ -625,6 +745,7 @@ function DashboardShell() {
         open={txModalOpen}
         profile={profile}
         defaultBranchId={defaultBranchForCreate}
+        defaultSubBranchId={defaultSubBranchForCreate}
         editingTx={editingTx}
         prelinkRab={prelinkRab}
         rabs={finance.rabs}
@@ -640,6 +761,7 @@ function DashboardShell() {
         open={rabModalOpen}
         profile={profile}
         defaultBranchId={defaultBranchForCreate}
+        defaultSubBranchId={defaultSubBranchForCreate}
         editingRab={editingRab}
         onClose={() => {
           setRabModalOpen(false);

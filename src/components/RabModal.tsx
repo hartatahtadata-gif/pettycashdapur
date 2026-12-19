@@ -4,10 +4,12 @@ import {
   DEFAULT_BRANCHES,
   RAB_CATEGORIES,
   RAB_STATUS_LABELS,
+  SUB_BRANCHES_BY_PARENT,
   type BranchId,
   type Rab,
   type RabItem,
   type RabStatus,
+  type SubBranchId,
   type UserProfile,
 } from '../types';
 import type { RabInput } from '../hooks/useFinanceData';
@@ -17,6 +19,7 @@ interface RabModalProps {
   open: boolean;
   profile: UserProfile;
   defaultBranchId: BranchId;
+  defaultSubBranchId?: SubBranchId | '';
   editingRab: Rab | null;
   onClose: () => void;
   onSave: (input: RabInput, editingId?: string) => Promise<void>;
@@ -34,6 +37,7 @@ export function RabModal({
   open,
   profile,
   defaultBranchId,
+  defaultSubBranchId = '',
   editingRab,
   onClose,
   onSave,
@@ -41,6 +45,7 @@ export function RabModal({
   const isAdminPusat = profile.role === 'admin_pusat';
 
   const [branchId, setBranchId] = useState<BranchId>(defaultBranchId);
+  const [subBranchId, setSubBranchId] = useState<SubBranchId | ''>(defaultSubBranchId);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState(RAB_CATEGORIES[0]);
@@ -58,6 +63,7 @@ export function RabModal({
     setError(null);
     if (editingRab) {
       setBranchId(editingRab.branchId);
+      setSubBranchId(editingRab.subBranchId ?? '');
       setCode(editingRab.code);
       setTitle(editingRab.title);
       setCategory(editingRab.category);
@@ -77,6 +83,10 @@ export function RabModal({
       const today = new Date();
       const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
       setBranchId(targetBranch);
+      const validSubs = SUB_BRANCHES_BY_PARENT[targetBranch];
+      setSubBranchId(
+        validSubs.some((s) => s.id === defaultSubBranchId) ? defaultSubBranchId : ''
+      );
       setCode(`RAB-${branchCode}-${String(today.getMonth() + 1).padStart(2, '0')}`);
       setTitle('');
       setCategory(RAB_CATEGORIES[0]);
@@ -87,7 +97,9 @@ export function RabModal({
       setManualTargetStr('');
       setItems([emptyItem()]);
     }
-  }, [open, editingRab, defaultBranchId, isAdminPusat, profile.branchId]);
+  }, [open, editingRab, defaultBranchId, defaultSubBranchId, isAdminPusat, profile.branchId]);
+
+  const subBranchOptions = SUB_BRANCHES_BY_PARENT[branchId];
 
   if (!open) return null;
 
@@ -137,6 +149,7 @@ export function RabModal({
       await onSave(
         {
           branchId,
+          subBranchId: subBranchOptions.length > 0 ? subBranchId : '',
           code: code.trim(),
           title: title.trim(),
           category,
@@ -186,13 +199,20 @@ export function RabModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              subBranchOptions.length > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+            }`}
+          >
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Cabang Dapur</label>
               <select
                 value={branchId}
                 disabled={!isAdminPusat || Boolean(editingRab)}
-                onChange={(e) => setBranchId(e.target.value as BranchId)}
+                onChange={(e) => {
+                  setBranchId(e.target.value as BranchId);
+                  setSubBranchId('');
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
               >
                 {DEFAULT_BRANCHES.map((b) => (
@@ -202,6 +222,23 @@ export function RabModal({
                 ))}
               </select>
             </div>
+            {subBranchOptions.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Unit / Sub-Dapur</label>
+                <select
+                  value={subBranchId}
+                  onChange={(e) => setSubBranchId(e.target.value as SubBranchId | '')}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                >
+                  <option value="">Umum / Gabungan</option>
+                  {subBranchOptions.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Kode RAB</label>
               <input
