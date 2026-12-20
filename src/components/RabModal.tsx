@@ -103,6 +103,47 @@ export function RabModal({
 
   if (!open) return null;
 
+  const selectableBranches =
+    Boolean(editingRab) || !isAdminPusat
+      ? DEFAULT_BRANCHES.filter((b) => b.id === branchId)
+      : DEFAULT_BRANCHES;
+
+  const combinedBranchValue =
+    subBranchId && subBranchOptions.some((s) => s.id === subBranchId)
+      ? `${branchId}::${subBranchId}`
+      : branchId;
+
+  const isBranchSelectDisabled =
+    selectableBranches.length === 1 && SUB_BRANCHES_BY_PARENT[selectableBranches[0].id].length === 0;
+
+  const handleCombinedBranchChange = (raw: string) => {
+    const [nextBranch, nextSub = ''] = raw.split('::') as [BranchId, SubBranchId | ''];
+    setBranchId(nextBranch);
+    setSubBranchId(nextSub);
+  };
+
+  const renderBranchOptions = () =>
+    selectableBranches.map((b) => {
+      const subs = SUB_BRANCHES_BY_PARENT[b.id];
+      if (subs.length === 0) {
+        return (
+          <option key={b.id} value={b.id}>
+            {b.name}
+          </option>
+        );
+      }
+      return (
+        <optgroup key={b.id} label={b.name}>
+          <option value={b.id}>{b.name} (Umum / Gabungan)</option>
+          {subs.map((sub) => (
+            <option key={`${b.id}::${sub.id}`} value={`${b.id}::${sub.id}`}>
+              {sub.name}
+            </option>
+          ))}
+        </optgroup>
+      );
+    });
+
   const updateItem = (idx: number, patch: Partial<RabItem>) => {
     setItems((prev) =>
       prev.map((it, i) => {
@@ -199,46 +240,18 @@ export function RabModal({
             </div>
           )}
 
-          <div
-            className={`grid grid-cols-1 gap-4 ${
-              subBranchOptions.length > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
-            }`}
-          >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Cabang Dapur</label>
               <select
-                value={branchId}
-                disabled={!isAdminPusat || Boolean(editingRab)}
-                onChange={(e) => {
-                  setBranchId(e.target.value as BranchId);
-                  setSubBranchId('');
-                }}
+                value={combinedBranchValue}
+                disabled={isBranchSelectDisabled}
+                onChange={(e) => handleCombinedBranchChange(e.target.value)}
                 className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
               >
-                {DEFAULT_BRANCHES.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+                {renderBranchOptions()}
               </select>
             </div>
-            {subBranchOptions.length > 0 && (
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Unit / Sub-Dapur</label>
-                <select
-                  value={subBranchId}
-                  onChange={(e) => setSubBranchId(e.target.value as SubBranchId | '')}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
-                >
-                  <option value="">Umum / Gabungan</option>
-                  {subBranchOptions.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Kode RAB</label>
               <input
