@@ -734,7 +734,7 @@ export function useFinanceData(selectedOperatorUid: string) {
         type: 'expense',
         date: d12,
         monthKey: ym,
-        category: 'Perawatan Alat Dapur',
+        category: 'Jasa dan Pemeliharaan',
         amount: 14200000,
         description: 'Pembelian kompor tekanan tinggi dan perlengkapan stainless',
         paymentMethod: 'transfer',
