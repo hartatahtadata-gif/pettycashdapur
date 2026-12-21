@@ -8,7 +8,6 @@ import {
   Plus,
   ReceiptText,
   Users,
-  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -305,11 +304,15 @@ function DashboardShell() {
       {/* Brand */}
       <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
-            <UtensilsCrossed className="w-4 h-4" />
+          <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 overflow-hidden">
+            <img
+              src="/assets/aistudio/Logo_PPN_7028391e.png"
+              alt="Logo PPN Group"
+              className="w-full h-full object-contain scale-[1.45]"
+            />
           </div>
           <span className="font-display font-bold text-base tracking-tight text-slate-900 truncate">
-            KasDapur Group
+            Petty Cash Dapur PPN
           </span>
         </div>
         <button
