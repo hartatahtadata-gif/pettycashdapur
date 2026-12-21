@@ -130,7 +130,7 @@ export const EXPENSE_CATEGORIES = [
   'Pembuatan Sarpras',
   'Pembangunan dan Instalasi',
   'Utilitas',
-  'Kemasan & Peralatan Sekali Pakai',
+  'Alat Masak & Alat Sekali Pakai',
   'Gaji & Upah Karyawan',
   'Transportasi & Pengiriman',
   'Jasa dan Pemeliharaan',
