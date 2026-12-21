@@ -352,13 +352,9 @@ export function OverviewView({
           <div className="bg-white border border-slate-200 rounded-xl p-5">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-medium text-slate-500">Saldo Bersih</span>
-              <span
-                className={`text-xs font-medium ${
-                  stats.net >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {stats.net >= 0 ? 'Surplus' : 'Defisit'}
-              </span>
+              {stats.net < 0 && (
+                <span className="text-xs font-medium text-rose-700">Defisit</span>
+              )}
             </div>
             <p
               className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
