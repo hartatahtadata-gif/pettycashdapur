@@ -14,9 +14,12 @@ import {
 } from 'recharts';
 import {
   BRANCH_MAP,
+  SUB_BRANCH_MAP,
+  type BranchId,
   type BranchInfo,
   type Rab,
   type ScopeBranch,
+  type ScopeSubBranch,
   type Transaction,
 } from '../types';
 import {
@@ -26,26 +29,31 @@ import {
   formatRupiah,
   formatShortMonthLabel,
 } from '../lib/format';
+import { BRANCH_THEME } from '../lib/theme';
 
 interface ReportsViewProps {
   isAdminPusat: boolean;
   scopeBranch: ScopeBranch;
+  scopeSubBranch?: ScopeSubBranch;
   monthFilter: string;
   branches: BranchInfo[];
   transactions: Transaction[];
   allScopedTransactions: Transaction[];
   rabs: Rab[];
+  onSelectBranch: (branch: ScopeBranch) => void;
   onExportExcel: () => void;
 }
 
 export function ReportsView({
   isAdminPusat,
   scopeBranch,
+  scopeSubBranch = 'all',
   monthFilter,
   branches,
   transactions,
   allScopedTransactions,
   rabs,
+  onSelectBranch,
   onExportExcel,
 }: ReportsViewProps) {
   const spentByRab = useMemo(() => {
@@ -153,45 +161,89 @@ export function ReportsView({
   const totalIncome = branchSummaryRows.grand.income;
   const totalExpense = branchSummaryRows.grand.expense;
   const scopeLabel =
-    scopeBranch === 'all' ? 'Konsolidasi 3 Cabang Dapur' : BRANCH_MAP[scopeBranch].name;
+    scopeBranch === 'all'
+      ? 'Konsolidasi 3 Cabang Dapur'
+      : scopeSubBranch !== 'all'
+        ? `${BRANCH_MAP[scopeBranch].name} — ${SUB_BRANCH_MAP[scopeSubBranch].name}`
+        : BRANCH_MAP[scopeBranch].name;
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            Laporan Keuangan & Konsolidasi — {scopeLabel}
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Periode: {monthFilter === 'all' ? 'Seluruh Periode Tercatat' : formatMonthLabel(monthFilter)}
-            {' · '}
-            {transactions.length} transaksi · {rabs.length} RAB
-          </p>
+      <div className="bg-gradient-to-r from-teal-50/90 via-white to-sky-50/75 border border-teal-200/80 rounded-xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Laporan Keuangan & Konsolidasi — {scopeLabel}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Periode: {monthFilter === 'all' ? 'Seluruh Periode Tercatat' : formatMonthLabel(monthFilter)}
+              {' · '}
+              {transactions.length} transaksi · {rabs.length} RAB
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 no-print shrink-0">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4" />
+              Cetak
+            </button>
+            <button
+              type="button"
+              onClick={onExportExcel}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Ekspor Excel (.xlsx)
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2.5 no-print shrink-0">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Printer className="w-4 h-4" />
-            Cetak
-          </button>
-          <button
-            type="button"
-            onClick={onExportExcel}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            Ekspor Excel (.xlsx)
-          </button>
-        </div>
+
+        {/* Branch Scope Selector Buttons */}
+        {isAdminPusat && (
+          <div className="pt-3.5 border-t border-teal-200/60 flex flex-wrap items-center gap-2 no-print">
+            <span className="text-xs font-semibold text-slate-600 mr-1 whitespace-nowrap">
+              Cakupan Cabang:
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectBranch('all')}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                scopeBranch === 'all'
+                  ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Semua Cabang (3 Dapur)
+            </button>
+            {branches.map((b) => {
+              const theme = BRANCH_THEME[b.id as BranchId];
+              const isSelected = scopeBranch === b.id;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => onSelectBranch(b.id)}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                    isSelected
+                      ? `${theme.activeBtn} border-transparent`
+                      : `bg-white ${theme.cardBorder} ${theme.accentText} ${theme.rowHover}`
+                  }`}
+                >
+                  {b.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Consolidation Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200">
+        <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200">
           <h3 className="font-display text-base font-semibold text-slate-900">
             Rekapitulasi Keuangan & Anggaran per Cabang
           </h3>
@@ -199,7 +251,7 @@ export function ReportsView({
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600 text-left">
+              <tr className="bg-slate-100/85 border-b border-slate-200 text-xs text-slate-700 text-left">
                 <th className="py-3 px-5 font-semibold">Cabang Dapur</th>
                 <th className="py-3 px-4 font-semibold text-right whitespace-nowrap">Pemasukan</th>
                 <th className="py-3 px-4 font-semibold text-right whitespace-nowrap">Pengeluaran</th>
@@ -210,10 +262,12 @@ export function ReportsView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {branchSummaryRows.rows.map((row) => (
-                <tr key={row.branch.id} className="hover:bg-slate-50/70">
+              {branchSummaryRows.rows.map((row) => {
+                const theme = BRANCH_THEME[row.branch.id];
+                return (
+                <tr key={row.branch.id} className={theme.rowHover}>
                   <td className="py-3 px-5">
-                    <p className="font-semibold text-slate-900">{row.branch.name}</p>
+                    <p className={`font-bold ${theme.accentText}`}>{row.branch.name}</p>
                     <p className="text-xs text-slate-500">
                       {row.branch.code} · {row.txCount} transaksi
                     </p>
@@ -249,10 +303,11 @@ export function ReportsView({
                     {formatPercent(row.rabPct)}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
             <tfoot>
-              <tr className="bg-slate-900 text-white text-sm font-semibold">
+              <tr className="bg-teal-900 text-white text-sm font-semibold">
                 <td className="py-3.5 px-5">TOTAL KONSOLIDASI</td>
                 <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                   {formatRupiah(branchSummaryRows.grand.income)}
@@ -358,56 +413,80 @@ export function ReportsView({
 
       {/* Category Breakdown Tables */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="font-display text-sm font-bold text-slate-900 mb-3">
-            Rincian Pemasukan per Kategori
-          </h3>
-          {incomeByCat.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">Tidak ada pemasukan pada periode ini.</p>
-          ) : (
-            <div className="divide-y divide-slate-100 text-xs">
-              {incomeByCat.map((item) => {
-                const pct = totalIncome > 0 ? (item.amount / totalIncome) * 100 : 0;
-                return (
-                  <div key={item.category} className="py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-slate-700 font-medium truncate">{item.category}</span>
-                    <div className="flex items-center gap-4 shrink-0 font-mono tabular-nums">
-                      <span className="text-slate-500">{formatPercent(pct)}</span>
-                      <span className="text-emerald-700 font-semibold w-28 text-right">
-                        {formatRupiah(item.amount)}
-                      </span>
+        <div className="bg-white border border-emerald-200/85 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-emerald-50/80 border-b border-emerald-100">
+            <h3 className="font-display text-sm font-bold text-emerald-950">
+              Rincian Pemasukan per Kategori
+            </h3>
+          </div>
+          <div className="p-5">
+            {incomeByCat.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4">Tidak ada pemasukan pada periode ini.</p>
+            ) : (
+              <div className="space-y-3 text-xs">
+                {incomeByCat.map((item) => {
+                  const pct = totalIncome > 0 ? (item.amount / totalIncome) * 100 : 0;
+                  return (
+                    <div key={item.category}>
+                      <div className="flex items-center justify-between gap-3 mb-1">
+                        <span className="text-slate-800 font-medium truncate">{item.category}</span>
+                        <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                          <span className="text-emerald-700 font-medium">{formatPercent(pct)}</span>
+                          <span className="text-emerald-900 font-bold w-28 text-right">
+                            {formatRupiah(item.amount)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-full h-1.5 bg-emerald-100/70 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 rounded-full"
+                          style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="font-display text-sm font-bold text-slate-900 mb-3">
-            Rincian Pengeluaran per Kategori
-          </h3>
-          {expenseByCat.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">Tidak ada pengeluaran pada periode ini.</p>
-          ) : (
-            <div className="divide-y divide-slate-100 text-xs">
-              {expenseByCat.map((item) => {
-                const pct = totalExpense > 0 ? (item.amount / totalExpense) * 100 : 0;
-                return (
-                  <div key={item.category} className="py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-slate-700 font-medium truncate">{item.category}</span>
-                    <div className="flex items-center gap-4 shrink-0 font-mono tabular-nums">
-                      <span className="text-slate-500">{formatPercent(pct)}</span>
-                      <span className="text-rose-700 font-semibold w-28 text-right">
-                        {formatRupiah(item.amount)}
-                      </span>
+        <div className="bg-white border border-rose-200/85 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-rose-50/80 border-b border-rose-100">
+            <h3 className="font-display text-sm font-bold text-rose-950">
+              Rincian Pengeluaran per Kategori
+            </h3>
+          </div>
+          <div className="p-5">
+            {expenseByCat.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4">Tidak ada pengeluaran pada periode ini.</p>
+            ) : (
+              <div className="space-y-3 text-xs">
+                {expenseByCat.map((item) => {
+                  const pct = totalExpense > 0 ? (item.amount / totalExpense) * 100 : 0;
+                  return (
+                    <div key={item.category}>
+                      <div className="flex items-center justify-between gap-3 mb-1">
+                        <span className="text-slate-800 font-medium truncate">{item.category}</span>
+                        <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                          <span className="text-rose-700 font-medium">{formatPercent(pct)}</span>
+                          <span className="text-rose-900 font-bold w-28 text-right">
+                            {formatRupiah(item.amount)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-full h-1.5 bg-rose-100/70 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-rose-500 rounded-full"
+                          style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

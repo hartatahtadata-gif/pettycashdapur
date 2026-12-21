@@ -9,6 +9,7 @@ import {
   type UserRole,
 } from '../types';
 import { ConfirmModal } from './ConfirmModal';
+import { BRANCH_THEME } from '../lib/theme';
 
 interface UsersViewProps {
   activeOperator: UserProfile;
@@ -124,18 +125,21 @@ export function UsersView({
   return (
     <div className="space-y-6">
       {/* Add Local Branch Operator */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5">
-        <div className="flex items-center gap-2.5 mb-4">
-          <UserPlus className="w-4 h-4 text-teal-700" />
+      <div className="bg-white border border-teal-200/80 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 bg-teal-50/70 border-b border-teal-100 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+            <UserPlus className="w-4 h-4" />
+          </div>
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-teal-950">
               Tambah Pengelola / Staf Cabang
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-teal-900/75">
               Daftarkan nama penanggung jawab atau staf pencatat keuangan untuk setiap cabang dapur tanpa perlu akun Google atau login.
             </p>
           </div>
         </div>
+        <div className="p-5">
 
         <form onSubmit={(e) => void handleAddSubmit(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-3">
@@ -216,6 +220,7 @@ export function UsersView({
             {formMsg.text}
           </div>
         )}
+        </div>
       </div>
 
       {/* Operators Table */}
@@ -384,9 +389,10 @@ export function UsersView({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {branches.map((b) => {
             const isEditing = editingBranchId === b.id;
+            const theme = BRANCH_THEME[b.id];
             return (
-              <div key={b.id} className="border border-slate-200 rounded-lg p-4">
-                <div className="flex items-start justify-between gap-2 mb-2">
+              <div key={b.id} className={`border ${theme.cardBorder} rounded-xl overflow-hidden bg-white`}>
+                <div className={`px-4 py-3 ${theme.headerBg} border-b ${theme.headerBorder} flex items-start justify-between gap-2`}>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">{b.name}</h4>
                   </div>
@@ -394,12 +400,13 @@ export function UsersView({
                     <button
                       type="button"
                       onClick={() => openBranchEdit(b)}
-                      className="text-xs font-medium text-teal-700 hover:underline cursor-pointer shrink-0"
+                      className={`text-xs font-semibold ${theme.accentText} hover:underline cursor-pointer shrink-0`}
                     >
                       Ubah
                     </button>
                   )}
                 </div>
+                <div className="p-4">
                 {isEditing ? (
                   <div className="space-y-3 text-xs mt-3">
                     <div>
@@ -472,6 +479,7 @@ export function UsersView({
                     </p>
                   </div>
                 )}
+                </div>
               </div>
             );
           })}

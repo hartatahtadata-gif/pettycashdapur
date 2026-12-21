@@ -13,6 +13,7 @@ import {
 import { formatDateId, formatRupiah } from '../lib/format';
 import { ConfirmModal } from './ConfirmModal';
 import { TransactionDetailModal } from './TransactionDetailModal';
+import { BRANCH_THEME, SUB_BRANCH_THEME } from '../lib/theme';
 
 interface TransactionsViewProps {
   profile: UserProfile;
@@ -146,9 +147,13 @@ export function TransactionsView({
                 setTypeFilter(item.id);
                 setCategoryFilter('all');
               }}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 typeFilter === item.id
-                  ? 'bg-white text-slate-900 shadow-xs'
+                  ? item.id === 'income'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : item.id === 'expense'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -192,24 +197,40 @@ export function TransactionsView({
       </div>
 
       {/* Totals Summary Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-xl p-4 text-sm">
-        <div className="flex items-baseline justify-between sm:block">
-          <span className="text-xs text-slate-500">Pemasukan ({filtered.filter((t) => t.type === 'income').length})</span>
-          <p className="font-mono font-semibold text-emerald-700 tabular-nums mt-0.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+        <div className="flex items-baseline justify-between sm:block bg-emerald-50/85 border border-emerald-200/90 rounded-xl p-4">
+          <span className="text-xs font-semibold text-emerald-900">
+            Pemasukan ({filtered.filter((t) => t.type === 'income').length})
+          </span>
+          <p className="font-mono text-lg font-bold text-emerald-950 tabular-nums mt-0.5">
             {formatRupiah(totals.income)}
           </p>
         </div>
-        <div className="flex items-baseline justify-between sm:block sm:border-l sm:border-slate-100 sm:pl-4">
-          <span className="text-xs text-slate-500">Pengeluaran ({filtered.filter((t) => t.type === 'expense').length})</span>
-          <p className="font-mono font-semibold text-rose-700 tabular-nums mt-0.5">
+        <div className="flex items-baseline justify-between sm:block bg-rose-50/85 border border-rose-200/90 rounded-xl p-4">
+          <span className="text-xs font-semibold text-rose-900">
+            Pengeluaran ({filtered.filter((t) => t.type === 'expense').length})
+          </span>
+          <p className="font-mono text-lg font-bold text-rose-950 tabular-nums mt-0.5">
             {formatRupiah(totals.expense)}
           </p>
         </div>
-        <div className="flex items-baseline justify-between sm:block sm:border-l sm:border-slate-100 sm:pl-4">
-          <span className="text-xs text-slate-500">Selisih Bersih ({filtered.length} baris)</span>
+        <div
+          className={`flex items-baseline justify-between sm:block rounded-xl p-4 border ${
+            totals.net >= 0
+              ? 'bg-sky-50/85 border-sky-200/90'
+              : 'bg-rose-100/75 border-rose-300'
+          }`}
+        >
+          <span
+            className={`text-xs font-semibold ${
+              totals.net >= 0 ? 'text-sky-900' : 'text-rose-900'
+            }`}
+          >
+            Selisih Bersih ({filtered.length} baris)
+          </span>
           <p
-            className={`font-mono font-semibold tabular-nums mt-0.5 ${
-              totals.net >= 0 ? 'text-slate-900' : 'text-rose-700'
+            className={`font-mono text-lg font-bold tabular-nums mt-0.5 ${
+              totals.net >= 0 ? 'text-sky-950' : 'text-rose-800'
             }`}
           >
             {formatRupiah(totals.net)}
@@ -238,7 +259,7 @@ export function TransactionsView({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600 text-left">
+                <tr className="bg-slate-100/90 border-b border-slate-200 text-xs text-slate-700 text-left">
                   <th className="py-3 px-4 font-semibold whitespace-nowrap">Tanggal</th>
                   {scopeBranch === 'all' && (
                     <th className="py-3 px-3 font-semibold whitespace-nowrap">Cabang</th>
@@ -259,7 +280,7 @@ export function TransactionsView({
                   const runningBalance = runningBalanceMap.get(tx.id) ?? 0;
                   return (
                     <React.Fragment key={tx.id}>
-                      <tr className="hover:bg-slate-50/70 transition-colors">
+                      <tr className="even:bg-slate-50/55 hover:bg-teal-50/40 transition-colors">
                         <td className="py-3 px-4 text-xs font-mono text-slate-600 whitespace-nowrap tabular-nums">
                           {formatDateId(tx.date)}
                           {tx.referenceNo && (
@@ -269,10 +290,12 @@ export function TransactionsView({
                           )}
                         </td>
                         {scopeBranch === 'all' && (
-                          <td className="py-3 px-3 text-xs text-slate-700 whitespace-nowrap">
-                            <span>{BRANCH_MAP[tx.branchId]?.shortName}</span>
+                          <td className="py-3 px-3 text-xs whitespace-nowrap">
+                            <span className={`font-semibold ${BRANCH_THEME[tx.branchId].accentText}`}>
+                              {BRANCH_MAP[tx.branchId]?.shortName}
+                            </span>
                             {tx.subBranchId && SUB_BRANCH_MAP[tx.subBranchId] && (
-                              <span className="block text-[11px] text-teal-700">
+                              <span className={`block text-[11px] font-medium ${SUB_BRANCH_THEME[tx.subBranchId].accentText}`}>
                                 {SUB_BRANCH_MAP[tx.subBranchId].name}
                               </span>
                             )}
@@ -353,7 +376,7 @@ export function TransactionsView({
                             <button
                               type="button"
                               onClick={() => setViewingTx(tx)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 hover:text-teal-700 hover:bg-teal-50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-md transition-colors cursor-pointer whitespace-nowrap"
                               title="Lihat detail transaksi"
                             >
                               <Eye className="w-3.5 h-3.5" />

@@ -54,7 +54,13 @@ export function TransactionDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+        <div
+          className={`px-6 py-4 border-b flex items-center justify-between gap-4 shrink-0 ${
+            isIncome
+              ? 'bg-emerald-50/80 border-emerald-100'
+              : 'bg-rose-50/80 border-rose-100'
+          }`}
+        >
           <div className="min-w-0">
             <p
               className={`text-xs font-semibold ${
@@ -84,7 +90,13 @@ export function TransactionDetailModal({
         {/* Body */}
         <div className="p-6 space-y-5 overflow-y-auto">
           {/* Amount Summary */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div
+            className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
+              isIncome
+                ? 'bg-emerald-50/70 border-emerald-200/80'
+                : 'bg-rose-50/70 border-rose-200/80'
+            }`}
+          >
             <div>
               <span className="text-xs text-slate-500">Total Nominal</span>
               <p
